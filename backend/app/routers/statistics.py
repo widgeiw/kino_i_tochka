@@ -4,9 +4,12 @@ from sqlalchemy.orm import Session
 from backend.app.core.database import get_db
 from backend.app.schemas.statistics import UserStatisticsResponse
 from backend.app.services.statistics import get_user_statistics
+from backend.app.core.security import verify_api_key
 
-
-router = APIRouter(tags=["Statistics"])
+router = APIRouter(
+    tags=["Statistics"],
+    dependencies=[Depends(verify_api_key)],
+)
 
 
 @router.get(

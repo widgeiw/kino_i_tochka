@@ -14,9 +14,12 @@ from backend.app.services.reviews import (
     delete_review,
 )
 from backend.app.services.tmdb import tmdb_get
+from backend.app.core.security import verify_api_key
 
-
-router = APIRouter(tags=["Reviews"])
+router = APIRouter(
+    tags=["Reviews"],
+    dependencies=[Depends(verify_api_key)],
+)
 
 
 @router.put(

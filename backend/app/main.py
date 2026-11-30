@@ -1,6 +1,8 @@
 from fastapi import FastAPI
 
 from .routers.movies import router as movies_router
+from .routers.users import router as users_router
+from .routers.user_movies import router as user_movies_router
 
 from backend.app.routers.reviews import router as reviews_router
 
@@ -21,3 +23,5 @@ async def health_check():
 
 
 app.include_router(movies_router, prefix="/api/v1")
+app.include_router(users_router, prefix="/api/v1")
+app.include_router(user_movies_router, prefix="/api/v1")

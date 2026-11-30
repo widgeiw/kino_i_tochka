@@ -10,6 +10,10 @@ class MovieUser(HttpUser):
     wait_time = between(1, 3)
 
     def on_start(self):
+        self.client.headers.update({
+            "X-API-Key": "load-test-api-key"
+        })
+        
         self.telegram_id = (
             1_000_000_000
             + uuid4().int % 8_000_000_000

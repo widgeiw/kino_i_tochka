@@ -14,6 +14,7 @@ if make_url(database_url).database != "kino_test_db":
         "Load testing requires kino_test_db"
     )
 
+os.environ["BOT_API_KEY"] = "load-test-api-key"
 
 from backend.app.main import app
 import backend.app.routers.reviews as review_routes

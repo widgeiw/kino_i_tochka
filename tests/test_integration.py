@@ -100,10 +100,15 @@ def client(test_engine, db, monkeypatch):
         fake_tmdb_get,
     )
 
+    monkeypatch.setenv("BOT_API_KEY", "test-api-key")
+
     app.dependency_overrides[get_db] = override_get_db
 
     try:
-        with TestClient(app) as test_client:
+        with TestClient(
+            app,
+            headers={"X-API-Key": "test-api-key"},
+        ) as test_client:
             yield test_client
     finally:
         app.dependency_overrides.pop(get_db, None)
