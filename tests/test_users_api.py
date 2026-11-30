@@ -19,11 +19,15 @@ class FakeUserRepository:
 
 
 @pytest.fixture
-def client():
+def client(monkeypatch):
+    monkeypatch.setenv("BOT_API_KEY", "test-api-key")
     app.dependency_overrides[get_user_repository] = lambda: FakeUserRepository()
 
     try:
-        yield TestClient(app)
+        yield TestClient(
+            app,
+            headers={"X-API-Key": "test-api-key"},
+        )
     finally:
         app.dependency_overrides.pop(get_user_repository, None)
 
