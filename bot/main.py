@@ -23,6 +23,8 @@ from bot.keyboards import (
 from bot.movie_card import format_movie_card
 from bot.states import SearchStates, ReviewStates
 
+from aiogram.client.session.aiohttp import AiohttpSession
+
 
 load_dotenv()
 
@@ -507,12 +509,33 @@ async def main():
     if not TOKEN:
         raise RuntimeError("BOT_TOKEN не найден в файле .env")
 
-    bot = Bot(token=TOKEN)
+    proxy = os.getenv("TELEGRAM_PROXY", "").strip()
+
+    if proxy:
+        session = AiohttpSession(proxy=proxy)
+        bot = Bot(token=TOKEN, session=session)
+        print("Telegram proxy enabled")
+    else:
+        bot = Bot(token=TOKEN)
 
     try:
-        backend_url = os.getenv("BACKEND_URL", "http://127.0.0.1:8000").strip()
-        async with httpx.AsyncClient(base_url=backend_url, timeout=15.0) as client:
-            await dp.start_polling(bot, movie_api=MovieAPI(client))
+        backend_url = os.getenv(
+            "BACKEND_URL",
+            "http://127.0.0.1:8000"
+        ).strip()
+
+        async with httpx.AsyncClient(
+            base_url=backend_url,
+            timeout=15.0,
+        ) as client:
+
+            print("Starting Telegram bot...")
+
+            await dp.start_polling(
+                bot,
+                movie_api=MovieAPI(client),
+            )
+
     finally:
         await bot.session.close()
 
