@@ -1,0 +1,32 @@
+
+@startuml
+!include <C4/C4_Container>
+
+LAYOUT_TOP_DOWN()
+SHOW_LEGEND()
+title Кино и точка — C4 Container Diagram (C2)
+
+Person(user, "Пользователь", "Ищет фильмы, ведёт списки, оставляет оценки и отзывы")
+
+System_Ext(telegram, "Telegram", "Мессенджер и Telegram Bot API")
+System_Ext(tmdb, "TMDB", "Внешний каталог фильмов")
+
+System_Boundary(kino, "Кино и точка") {
+    Container(bot, "Telegram-бот", "Python, aiogram", "Обрабатывает команды и кнопки, отображает фильмы и пользовательские данные")
+
+    Container(api, "Backend API", "Python, FastAPI, SQLAlchemy", "Обрабатывает REST-запросы, бизнес-логику и обращения к TMDB и БД")
+
+    ContainerDb(db, "База данных", "PostgreSQL", "Хранит пользователей, фильмы, списки, оценки и отзывы")
+}
+
+Rel_D(user, telegram, "Использует бота через мессенджер")
+
+Rel_U(bot, telegram, "Получает обновления и отправляет сообщения", "HTTPS / Telegram Bot API")
+
+Rel_D(bot, api, "Запрашивает фильмы и управляет данными пользователя", "HTTP / REST / JSON; X-API-Key для защищённых маршрутов")
+
+Rel_D(api, db, "Читает и записывает данные", "SQL / SQLAlchemy")
+
+Rel_R(api, tmdb, "Запрашивает сведения о фильмах", "HTTPS / REST / JSON")
+
+@enduml
