@@ -12,9 +12,16 @@ from aiogram.exceptions import TelegramBadRequest
 from dotenv import load_dotenv
 
 from bot.api_client import BackendError, MovieAPI
-from bot.keyboards import main_keyboard, movie_selection_keyboard, navigation_keyboard
+from bot.keyboards import (
+    main_keyboard,
+    movie_selection_keyboard,
+    navigation_keyboard,
+    movie_actions_keyboard,
+    rating_keyboard,
+    review_text_keyboard,
+)
 from bot.movie_card import format_movie_card
-from bot.states import SearchStates
+from bot.states import SearchStates, ReviewStates
 
 
 load_dotenv()
@@ -75,11 +82,64 @@ async def wishlist_handler(message: Message, state: FSMContext):
 
 
 @dp.message(F.text == "👤 Мой профиль")
-async def profile_handler(message: Message, state: FSMContext):
+async def profile_handler(
+    message: Message,
+    state: FSMContext,
+    movie_api: MovieAPI,
+):
     await state.clear()
 
+    if message.from_user is None:
+        return
+
+    try:
+        stats = await movie_api.get_user_statistics(
+            message.from_user.id
+        )
+
+    except BackendError as exc:
+        await message.answer(str(exc))
+        return
+
+    if stats is None:
+        stats = {
+            "watched_count": 0,
+            "wishlist_count": 0,
+            "ratings_count": 0,
+            "reviews_count": 0,
+            "average_rating": None,
+            "total_watch_time": 0,
+        }
+
+    average = stats["average_rating"]
+
+    average_text = (
+        f"{average:.2f}/10"
+        if average is not None
+        else "Пока нет оценок"
+    )
+
+    hours, minutes = divmod(
+        stats["total_watch_time"],
+        60,
+    )
+
+    username = (
+        f"@{message.from_user.username}"
+        if message.from_user.username
+        else message.from_user.first_name
+    )
+
     await message.answer(
-        "👤 Здесь будет твой профиль, оценки и отзывы."
+        f"👤 Мой профиль\n\n"
+        f"Пользователь: {username}\n\n"
+        f"🎬 Просмотрено: {stats['watched_count']}\n"
+        f"❤️ Хочу посмотреть: {stats['wishlist_count']}\n"
+        f"⭐ Оценок: {stats['ratings_count']}\n"
+        f"📝 Отзывов: {stats['reviews_count']}\n"
+        f"📊 Средняя оценка: {average_text}\n"
+        f"⏳ Время просмотра: {hours} ч. {minutes} мин.",
+        reply_markup=main_keyboard,
     )
 
 
@@ -191,7 +251,13 @@ async def movie_selected_handler(callback: CallbackQuery, state: FSMContext, mov
     if (await state.get_data()).get("token") != saved["token"]:
         return
     # Текст отправляем отдельно: длинное описание не поместится в подпись к фото.
-    await callback.message.answer(format_movie_card(movie), reply_markup=navigation_keyboard(saved["token"], back=True))
+    await callback.message.answer(
+        format_movie_card(movie),
+        reply_markup=movie_actions_keyboard(
+            movie.id,
+            saved["token"],
+        ),
+    )
     if movie.poster_url and movie.poster_url.startswith("https://"):
         try:
             await callback.message.answer_photo(movie.poster_url)
@@ -206,6 +272,236 @@ async def invalid_title_handler(message: Message):
         "Пожалуйста, отправь название фильма текстом."
     )
 
+@dp.callback_query(F.data.startswith("review:start:"))
+async def start_review_handler(
+    callback: CallbackQuery,
+    state: FSMContext,
+):
+    await callback.answer()
+
+    if not isinstance(callback.message, Message):
+        return
+
+    movie_id = int(callback.data.split(":")[-1])
+
+    await state.clear()
+
+    await state.set_state(
+        ReviewStates.waiting_for_rating
+    )
+
+    await state.update_data(
+        review_movie_id=movie_id
+    )
+
+    await callback.message.answer(
+        "⭐ Выбери оценку от 1 до 10:",
+        reply_markup=rating_keyboard(),
+    )
+
+@dp.callback_query(
+    ReviewStates.waiting_for_rating,
+    F.data.startswith("rating:"),
+)
+async def rating_handler(
+    callback: CallbackQuery,
+    state: FSMContext,
+):
+    await callback.answer()
+
+    if not isinstance(callback.message, Message):
+        return
+
+    rating = int(callback.data.split(":")[-1])
+
+    if not 1 <= rating <= 10:
+        return
+
+    await state.update_data(rating=rating)
+
+    await state.set_state(
+        ReviewStates.waiting_for_review
+    )
+
+    await callback.message.answer(
+        f"Ты выбрала оценку {rating}/10.\n\n"
+        "Напиши отзыв о фильме или пропусти этот шаг.",
+        reply_markup=review_text_keyboard(),
+    )    
+
+async def submit_review(
+    message: Message,
+    state: FSMContext,
+    movie_api: MovieAPI,
+    telegram_id: int,
+    username: str | None,
+    review_text: str | None,
+):
+    data = await state.get_data()
+
+    try:
+        result = await movie_api.save_review(
+            movie_id=data["review_movie_id"],
+            telegram_id=telegram_id,
+            username=username,
+            rating=data["rating"],
+            review_text=review_text,
+        )
+
+    except BackendError as exc:
+        await message.answer(str(exc))
+        return
+
+    await state.clear()
+
+    await message.answer(
+        f"✅ Оценка {result['rating']}/10 сохранена!",
+        reply_markup=main_keyboard,
+    )
+
+@dp.message(
+    ReviewStates.waiting_for_review,
+    F.text,
+)
+async def review_text_handler(
+    message: Message,
+    state: FSMContext,
+    movie_api: MovieAPI,
+):
+    if message.from_user is None:
+        return
+
+    text = message.text.strip()
+
+    if not text:
+        await message.answer(
+            "Напиши отзыв или нажми «Пропустить»."
+        )
+        return
+
+    if len(text) > 2000:
+        await message.answer(
+            "Отзыв должен содержать не более 2000 символов."
+        )
+        return
+
+    await submit_review(
+        message=message,
+        state=state,
+        movie_api=movie_api,
+        telegram_id=message.from_user.id,
+        username=message.from_user.username,
+        review_text=text,
+    )
+
+@dp.callback_query(
+    ReviewStates.waiting_for_review,
+    F.data == "review:skip",
+)
+async def skip_review_handler(
+    callback: CallbackQuery,
+    state: FSMContext,
+    movie_api: MovieAPI,
+):
+    await callback.answer()
+
+    if not isinstance(callback.message, Message):
+        return
+
+    await submit_review(
+        message=callback.message,
+        state=state,
+        movie_api=movie_api,
+        telegram_id=callback.from_user.id,
+        username=callback.from_user.username,
+        review_text=None,
+    )
+
+@dp.callback_query(F.data == "review:cancel")
+async def cancel_review_handler(
+    callback: CallbackQuery,
+    state: FSMContext,
+):
+    await callback.answer()
+    await state.clear()
+
+    if isinstance(callback.message, Message):
+        await callback.message.answer(
+            "Оценивание отменено.",
+            reply_markup=main_keyboard,
+        )
+
+@dp.callback_query(F.data.startswith("review:list:"))
+async def movie_reviews_handler(
+    callback: CallbackQuery,
+    movie_api: MovieAPI,
+):
+    await callback.answer()
+
+    if not isinstance(callback.message, Message):
+        return
+
+    movie_id = int(callback.data.split(":")[-1])
+
+    try:
+        reviews = await movie_api.get_movie_reviews(
+            movie_id
+        )
+
+    except BackendError as exc:
+        await callback.message.answer(str(exc))
+        return
+
+    if not reviews:
+        await callback.message.answer(
+            "У этого фильма пока нет отзывов."
+        )
+        return
+
+    await callback.message.answer(
+        f"💬 Всего оценок: {len(reviews)}"
+    )
+
+    for review in reviews[:10]:
+        username = review["username"] or "Пользователь"
+        text = review["review_text"] or "Без текста"
+
+        await callback.message.answer(
+            f"👤 {username}\n"
+            f"⭐ {review['rating']}/10\n\n"
+            f"{text[:1500]}"
+        )
+
+    if len(reviews) > 10:
+        await callback.message.answer(
+            "Показаны только 10 последних оценок."
+        )
+
+@dp.callback_query(F.data.startswith("review:delete:"))
+async def delete_review_handler(
+    callback: CallbackQuery,
+    movie_api: MovieAPI,
+):
+    await callback.answer()
+
+    if not isinstance(callback.message, Message):
+        return
+
+    movie_id = int(callback.data.split(":")[-1])
+
+    try:
+        await movie_api.delete_review(
+            movie_id=movie_id,
+            telegram_id=callback.from_user.id,
+        )
+
+    except BackendError as exc:
+        await callback.message.answer(str(exc))
+        return
+
+    await callback.message.answer(
+        "✅ Твоя оценка и отзыв удалены."
+    )
 
 async def main():
     if not TOKEN:

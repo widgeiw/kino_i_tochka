@@ -46,3 +46,78 @@ def movie_selection_keyboard(movies: list[dict], page: int = 1,
         rows.append(paging)
     rows.extend(navigation_keyboard().inline_keyboard)
     return InlineKeyboardMarkup(inline_keyboard=rows)
+
+def movie_actions_keyboard(
+    movie_id: int,
+    token: str,
+) -> InlineKeyboardMarkup:
+
+    rows = [
+        [
+            InlineKeyboardButton(
+                text="⭐ Оценить/изменить отзыв",
+                callback_data=f"review:start:{movie_id}",
+            )
+        ],
+        [
+            InlineKeyboardButton(
+                text="💬 Читать отзывы",
+                callback_data=f"review:list:{movie_id}",
+            )
+        ],
+        [
+            InlineKeyboardButton(
+                text="🗑 Удалить мой отзыв",
+                callback_data=f"review:delete:{movie_id}",
+            )
+        ],
+    ]
+
+    rows.extend(
+        navigation_keyboard(token, back=True).inline_keyboard
+    )
+
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def rating_keyboard() -> InlineKeyboardMarkup:
+
+    rows = []
+
+    for start in (1, 6):
+        rows.append([
+            InlineKeyboardButton(
+                text=str(rating),
+                callback_data=f"rating:{rating}",
+            )
+            for rating in range(start, start + 5)
+        ])
+
+    rows.append([
+        InlineKeyboardButton(
+            text="❌ Отмена",
+            callback_data="review:cancel",
+        )
+    ])
+
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def review_text_keyboard() -> InlineKeyboardMarkup:
+
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text="Пропустить отзыв",
+                    callback_data="review:skip",
+                )
+            ],
+            [
+                InlineKeyboardButton(
+                    text="❌ Отмена",
+                    callback_data="review:cancel",
+                )
+            ],
+        ]
+    )
