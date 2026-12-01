@@ -57,3 +57,106 @@ class MovieAPI:
             return MovieDetail.model_validate(response.json())
         except (ValueError, ValidationError) as exc:
             raise BackendError("Сервер вернул непонятную карточку фильма. Попробуй позже.") from exc
+
+    async def _request(
+        self,
+        method: str,
+        path: str,
+        **kwargs,
+    ) -> httpx.Response:
+        try:
+            response = await self.client.request(
+                method,
+                path,
+                **kwargs,
+            )
+            response.raise_for_status()
+            return response
+
+        except httpx.TimeoutException as exc:
+            raise BackendError(
+                "Сервер отвечает слишком долго."
+            ) from exc
+
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code == 404:
+                text = "Запрашиваемые данные не найдены."
+            elif exc.response.status_code == 422:
+                text = "Некорректные данные."
+            else:
+                text = "Ошибка сервера. Попробуй позже."
+
+            raise BackendError(text) from exc
+
+        except httpx.RequestError as exc:
+            raise BackendError(
+                "Не удалось связаться с сервером."
+            ) from exc
+
+    async def save_review(
+        self,
+        movie_id: int,
+        telegram_id: int,
+        username: str | None,
+        rating: int,
+        review_text: str | None = None,
+    ) -> dict:
+
+        response = await self._request(
+            "PUT",
+            f"/api/v1/movies/{movie_id}/reviews",
+            json={
+                "telegram_id": telegram_id,
+                "username": username,
+                "rating": rating,
+                "review_text": review_text,
+            },
+        )
+
+        return response.json()
+
+    async def get_movie_reviews(
+        self,
+        movie_id: int,
+    ) -> list[dict]:
+
+        response = await self._request(
+            "GET",
+            f"/api/v1/movies/{movie_id}/reviews",
+        )
+
+        return response.json()
+
+    async def delete_review(
+        self,
+        movie_id: int,
+        telegram_id: int,
+    ) -> None:
+
+        await self._request(
+            "DELETE",
+            f"/api/v1/movies/{movie_id}/reviews/{telegram_id}",
+        )
+
+    async def get_user_statistics(
+        self,
+        telegram_id: int,
+    ) -> dict | None:
+
+        try:
+            response = await self._request(
+                "GET",
+                f"/api/v1/users/{telegram_id}/statistics",
+            )
+            return response.json()
+
+        except BackendError as exc:
+            cause = exc.__cause__
+
+            if (
+                isinstance(cause, httpx.HTTPStatusError)
+                and cause.response.status_code == 404
+            ):
+                return None
+
+            raise

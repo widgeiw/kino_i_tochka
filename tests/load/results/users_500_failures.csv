@@ -1,0 +1,4 @@
+Method,Name,Error,Occurrences,First Seen,Last Seen
+PUT,PUT /movies/{id}/reviews,HTTPError('500 Server Error: Internal Server Error for url: PUT /movies/{id}/reviews'),11,2026-11-30T02:05:15Z,2026-11-30T02:05:15Z
+GET,GET /users/{id}/statistics,HTTPError('500 Server Error: Internal Server Error for url: GET /users/{id}/statistics'),20,2026-11-30T02:05:15Z,2026-11-30T02:05:15Z
+GET,GET /movies/{id}/reviews,HTTPError('500 Server Error: Internal Server Error for url: GET /movies/{id}/reviews'),9,2026-11-30T02:05:15Z,2026-11-30T02:05:15Z
