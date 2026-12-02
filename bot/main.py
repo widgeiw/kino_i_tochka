@@ -19,6 +19,7 @@ from bot.keyboards import (
     movie_actions_keyboard,
     rating_keyboard,
     review_text_keyboard,
+    user_list_keyboard,
 )
 from bot.movie_card import format_movie_card
 from bot.states import SearchStates, ReviewStates
@@ -61,18 +62,121 @@ async def search_handler(message: Message, state: FSMContext):
     )
 
 
-@dp.message(F.text == "✅ Просмотрено")
-async def watched_handler(message: Message, state: FSMContext):
-    await state.clear()
+LIST_PAGE_SIZE = 8
+LIST_NAMES = {"watched": "✅ Просмотрено", "want_to_watch": "❤️ Хочу посмотреть"}
 
-    await message.answer("✅ Здесь будет список просмотренных фильмов.")
+
+async def send_user_list(message: Message, movies: list[dict], status: str,
+                         token: str, page: int = 1):
+    pages = max(1, (len(movies) + LIST_PAGE_SIZE - 1) // LIST_PAGE_SIZE)
+    page = max(1, min(page, pages))
+    visible = movies[(page - 1) * LIST_PAGE_SIZE:page * LIST_PAGE_SIZE]
+    lines = [f"{LIST_NAMES[status]} — страница {page} из {pages}"]
+    lines.extend(f"{i}. {movie['title'][:100]}" for i, movie in enumerate(visible, 1))
+    if not movies:
+        lines.append("Список пока пуст. Найди фильм через поиск и добавь его в карточке.")
+    await message.answer("\n".join(lines), reply_markup=user_list_keyboard(
+        visible, token, page, pages, status,
+    ))
+    return page
+
+
+async def open_user_list(message: Message, state: FSMContext, movie_api: MovieAPI, status: str):
+    if message.from_user is None:
+        return
+    await state.clear()
+    token = uuid4().hex[:12]
+    await state.set_data({"list_token": token})
+    try:
+        await movie_api.register_user(message.from_user.id, message.from_user.username)
+        movies = await movie_api.get_user_movies(message.from_user.id, status)
+    except BackendError as exc:
+        await message.answer(str(exc))
+        return
+    if (await state.get_data()).get("list_token") != token:
+        return
+    await state.update_data(list_movies=movies, list_status=status, list_page=1)
+    await send_user_list(message, movies, status, token)
+
+
+@dp.message(F.text == "✅ Просмотрено")
+async def watched_handler(message: Message, state: FSMContext, movie_api: MovieAPI):
+    await open_user_list(message, state, movie_api, "watched")
 
 
 @dp.message(F.text == "❤️ Хочу посмотреть")
-async def wishlist_handler(message: Message, state: FSMContext):
-    await state.clear()
+async def wishlist_handler(message: Message, state: FSMContext, movie_api: MovieAPI):
+    await open_user_list(message, state, movie_api, "want_to_watch")
 
-    await message.answer("❤️ Здесь будут фильмы, которые ты хочешь посмотреть.")
+
+@dp.callback_query(F.data.startswith("save:"))
+async def save_movie_handler(callback: CallbackQuery, state: FSMContext, movie_api: MovieAPI):
+    await callback.answer()
+    if not isinstance(callback.message, Message):
+        return
+    parts = (callback.data or "").split(":")
+    saved = await state.get_data()
+    if len(parts) != 4 or not saved.get("token") or parts[1] != saved["token"]:
+        await callback.message.answer("Карточка устарела. Найди фильм заново.")
+        return
+    status, raw_id = parts[2:]
+    if status not in LIST_NAMES or not raw_id.isascii() or not raw_id.isdigit() or len(raw_id) > 12 or int(raw_id) <= 0:
+        return
+    try:
+        await movie_api.register_user(callback.from_user.id, callback.from_user.username)
+        await movie_api.save_user_movie(callback.from_user.id, int(raw_id), status)
+    except BackendError as exc:
+        await callback.message.answer(str(exc))
+        return
+    await callback.message.answer(f"Фильм сохранён в «{LIST_NAMES[status]}». Статус обновлён.")
+
+
+@dp.callback_query(F.data.startswith("listpage:") | F.data.startswith("listmove:") | F.data.startswith("listdelete:"))
+async def user_list_action_handler(callback: CallbackQuery, state: FSMContext, movie_api: MovieAPI):
+    await callback.answer()
+    if not isinstance(callback.message, Message):
+        return
+    parts = (callback.data or "").split(":")
+    saved = await state.get_data()
+    if len(parts) < 3 or not saved.get("list_token") or parts[1] != saved["list_token"]:
+        await callback.message.answer("Этот список устарел. Открой его заново через меню.")
+        return
+    action = parts[0]
+    number = parts[-1]
+    if not number.isascii() or not number.isdigit() or len(number) > 12 or int(number) <= 0:
+        return
+    number = int(number)
+    movies = saved["list_movies"]
+    page = saved["list_page"]
+    if action == "listpage" and len(parts) == 3:
+        pages = max(1, (len(movies) + LIST_PAGE_SIZE - 1) // LIST_PAGE_SIZE)
+        if number > pages:
+            return
+        page = number
+    else:
+        if number not in {movie["tmdb_id"] for movie in movies}:
+            await callback.message.answer("Фильм уже удалён или перемещён. Открой список заново.")
+            return
+        try:
+            if action == "listmove" and len(parts) == 4 and parts[2] in LIST_NAMES:
+                await movie_api.save_user_movie(callback.from_user.id, number, parts[2])
+            elif action == "listdelete" and len(parts) == 3:
+                await movie_api.delete_user_movie(callback.from_user.id, number)
+            else:
+                return
+        except BackendError as exc:
+            await callback.message.answer(str(exc))
+            return
+        if (await state.get_data()).get("list_token") != saved["list_token"]:
+            return
+        movies = [movie for movie in movies if movie["tmdb_id"] != number]
+        text = "Фильм перемещён." if action == "listmove" else "Фильм удалён из списка. Оценка и отзыв сохранены."
+        await callback.message.answer(text)
+    # Новый токен делает предыдущие кнопки списка неактуальными.
+    token = uuid4().hex[:12]
+    page = max(1, min(page, max(1, (len(movies) + LIST_PAGE_SIZE - 1) // LIST_PAGE_SIZE)))
+    await state.update_data(list_movies=movies, list_page=page, list_token=token)
+    await send_user_list(callback.message, movies, saved["list_status"], token, page)
 
 
 @dp.message(F.text == "👤 Мой профиль")

@@ -53,6 +53,8 @@ def movie_actions_keyboard(
 ) -> InlineKeyboardMarkup:
 
     rows = [
+        [InlineKeyboardButton(text="✅ Просмотрено", callback_data=f"save:{token}:watched:{movie_id}")],
+        [InlineKeyboardButton(text="❤️ Хочу посмотреть", callback_data=f"save:{token}:want_to_watch:{movie_id}")],
         [
             InlineKeyboardButton(
                 text="⭐ Оценить/изменить отзыв",
@@ -121,3 +123,25 @@ def review_text_keyboard() -> InlineKeyboardMarkup:
             ],
         ]
     )
+
+def user_list_keyboard(movies: list[dict], token: str, page: int,
+                       pages: int, status: str) -> InlineKeyboardMarkup:
+    rows = []
+    target = "watched" if status == "want_to_watch" else "want_to_watch"
+    label = "✅ В просмотренное" if target == "watched" else "❤️ В желаемое"
+    for index, movie in enumerate(movies, start=1):
+        rows.append([
+            InlineKeyboardButton(text=f"{index}. {label}",
+                                 callback_data=f"listmove:{token}:{target}:{movie['tmdb_id']}"),
+            InlineKeyboardButton(text=f"{index}. 🗑 Удалить",
+                                 callback_data=f"listdelete:{token}:{movie['tmdb_id']}"),
+        ])
+    paging = []
+    if page > 1:
+        paging.append(InlineKeyboardButton(text="⬅️ Назад", callback_data=f"listpage:{token}:{page - 1}"))
+    if page < pages:
+        paging.append(InlineKeyboardButton(text="Вперёд ➡️", callback_data=f"listpage:{token}:{page + 1}"))
+    if paging:
+        rows.append(paging)
+    rows.extend(navigation_keyboard().inline_keyboard)
+    return InlineKeyboardMarkup(inline_keyboard=rows)
