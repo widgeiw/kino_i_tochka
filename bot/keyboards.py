@@ -58,19 +58,19 @@ def movie_actions_keyboard(
         [
             InlineKeyboardButton(
                 text="⭐ Оценить/изменить отзыв",
-                callback_data=f"review:start:{movie_id}",
+                callback_data=f"review:start:{token}:{movie_id}",
             )
         ],
         [
             InlineKeyboardButton(
                 text="💬 Читать отзывы",
-                callback_data=f"review:list:{movie_id}",
+                callback_data=f"review:list:{token}:{movie_id}",
             )
         ],
         [
             InlineKeyboardButton(
                 text="🗑 Удалить мой отзыв",
-                callback_data=f"review:delete:{movie_id}",
+                callback_data=f"review:delete:{token}:{movie_id}",
             )
         ],
     ]
@@ -82,7 +82,7 @@ def movie_actions_keyboard(
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def rating_keyboard() -> InlineKeyboardMarkup:
+def rating_keyboard(token: str = "") -> InlineKeyboardMarkup:
 
     rows = []
 
@@ -90,7 +90,7 @@ def rating_keyboard() -> InlineKeyboardMarkup:
         rows.append([
             InlineKeyboardButton(
                 text=str(rating),
-                callback_data=f"rating:{rating}",
+                callback_data=f"rating:{token}:{rating}",
             )
             for rating in range(start, start + 5)
         ])
@@ -98,27 +98,27 @@ def rating_keyboard() -> InlineKeyboardMarkup:
     rows.append([
         InlineKeyboardButton(
             text="❌ Отмена",
-            callback_data="review:cancel",
+            callback_data=f"review:cancel:{token}",
         )
     ])
 
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def review_text_keyboard() -> InlineKeyboardMarkup:
+def review_text_keyboard(token: str = "") -> InlineKeyboardMarkup:
 
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
                 InlineKeyboardButton(
                     text="Пропустить отзыв",
-                    callback_data="review:skip",
+                    callback_data=f"review:skip:{token}",
                 )
             ],
             [
                 InlineKeyboardButton(
                     text="❌ Отмена",
-                    callback_data="review:cancel",
+                    callback_data=f"review:cancel:{token}",
                 )
             ],
         ]
