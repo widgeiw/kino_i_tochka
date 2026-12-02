@@ -1,6 +1,11 @@
 """Асинхронный доступ бота к FastAPI."""
 
+from typing import Literal
+
 import httpx
+
+
+MovieStatus = Literal["watched", "want_to_watch"]
 
 
 class BackendError(Exception):
@@ -92,6 +97,74 @@ class MovieAPI:
             raise BackendError(
                 "Не удалось связаться с сервером."
             ) from exc
+
+    @staticmethod
+    def _read_json(response: httpx.Response, expected_type: type):
+        """Проверяем JSON новых методов до передачи данных обработчикам."""
+        try:
+            data = response.json()
+        except ValueError as exc:
+            raise BackendError("Сервер вернул непонятный ответ. Попробуй позже.") from exc
+        if not isinstance(data, expected_type):
+            raise BackendError("Сервер вернул непонятный ответ. Попробуй позже.")
+        return data
+
+    @staticmethod
+    def _validate_user_movie(data: dict) -> dict:
+        if (type(data.get("tmdb_id")) is not int or data["tmdb_id"] <= 0
+                or not isinstance(data.get("title"), str)
+                or data.get("status") not in ("watched", "want_to_watch")
+                or not isinstance(data.get("added_at"), str)):
+            raise BackendError("Сервер вернул непонятные данные фильма. Попробуй позже.")
+        return data
+
+    async def register_user(
+        self, telegram_id: int, username: str | None = None,
+    ) -> dict:
+        """Создать пользователя или обновить username существующего."""
+        response = await self._request(
+            "POST", "/api/v1/users",
+            json={"telegram_id": telegram_id, "username": username},
+        )
+        data = self._read_json(response, dict)
+        if (type(data.get("id")) is not int
+                or type(data.get("telegram_id")) is not int
+                or data["telegram_id"] != telegram_id):
+            raise BackendError("Сервер вернул непонятные данные пользователя. Попробуй позже.")
+        return data
+
+    async def save_user_movie(
+        self, telegram_id: int, tmdb_id: int, status: MovieStatus,
+    ) -> dict:
+        """Добавить фильм в список или сменить статус. Пользователь уже зарегистрирован."""
+        if status not in ("watched", "want_to_watch"):
+            raise BackendError("Неизвестный статус фильма.")
+        response = await self._request(
+            "PUT", f"/api/v1/users/{telegram_id}/movies/{tmdb_id}",
+            json={"status": status},
+        )
+        return self._validate_user_movie(self._read_json(response, dict))
+
+    async def get_user_movies(
+        self, telegram_id: int, status: MovieStatus | None = None,
+    ) -> list[dict]:
+        """Получить все фильмы пользователя или только выбранный список."""
+        if status is not None and status not in ("watched", "want_to_watch"):
+            raise BackendError("Неизвестный статус фильма.")
+        response = await self._request(
+            "GET", f"/api/v1/users/{telegram_id}/movies",
+            params={"status": status} if status is not None else None,
+        )
+        data = self._read_json(response, list)
+        if any(not isinstance(movie, dict) for movie in data):
+            raise BackendError("Сервер вернул непонятный список фильмов. Попробуй позже.")
+        return [self._validate_user_movie(movie) for movie in data]
+
+    async def delete_user_movie(self, telegram_id: int, tmdb_id: int) -> None:
+        """Удалить фильм из списка; ответ 204 не содержит JSON."""
+        await self._request(
+            "DELETE", f"/api/v1/users/{telegram_id}/movies/{tmdb_id}",
+        )
 
     async def save_review(
         self,
