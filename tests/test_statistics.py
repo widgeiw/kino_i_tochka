@@ -22,13 +22,9 @@ def create_mock_db(
 
     db.execute.return_value.scalar_one_or_none.return_value = user
 
-    db.scalar.side_effect = [
-        watched,
-        wishlist,
-        ratings,
-        reviews,
-        average,
-        watch_time,
+    db.execute.return_value.one.side_effect = [
+        (watched, wishlist, watch_time),
+        (ratings, reviews, average),
     ]
 
     return db
@@ -160,7 +156,7 @@ def test_user_not_found():
 
     assert result is None
 
-    db.scalar.assert_not_called()
+    db.execute.assert_called_once()
 
 
 def test_statistics_does_not_modify_database():
@@ -172,3 +168,9 @@ def test_statistics_does_not_modify_database():
     db.delete.assert_not_called()
     db.add.assert_not_called()
     db.flush.assert_not_called()
+
+
+def test_statistics_uses_three_queries():
+    db = create_mock_db()
+    get_user_statistics(db, 123456789)
+    assert db.execute.call_count == 3

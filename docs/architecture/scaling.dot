@@ -1,0 +1,23 @@
+digraph scaling {
+  graph [rankdir=TB, bgcolor="white", pad=0.25, nodesep=0.4, ranksep=0.55, fontname="DejaVu Sans", labelloc=t, label="Целевая архитектура при росте нагрузки ×10", fontsize=18];
+  node [shape=box, style="rounded,filled", fontname="DejaVu Sans", fontsize=11, color="#35516d", fillcolor="#eaf2fa", margin="0.16,0.12"];
+  edge [fontname="DejaVu Sans", fontsize=10, color="#52677b", arrowsize=0.7];
+  telegram [label="Telegram Bot API", fillcolor="#f1f3f5"];
+  tmdb [label="TMDB API", fillcolor="#f1f3f5"];
+  subgraph cluster_system {
+    label="Кино и точка"; color="#91a4b7"; style="rounded,dashed"; fontname="DejaVu Sans";
+    bot [label="Telegram-бот\n1 экземпляр (polling)"];
+    nginx [label="Балансировщик\nNginx (план)"];
+    a [label="FastAPI 1"]; b [label="FastAPI 2"]; c [label="FastAPI 3"];
+    {rank=same; a;b;c;}
+    db [shape=cylinder,label="PostgreSQL primary\nобщие данные, чтение/запись"];
+    redis [label="Redis\nкэш TMDB (опционально)",style="rounded,filled,dashed",fillcolor="#f7f5e9"];
+    bot -> nginx [label="REST / JSON"];
+    nginx -> a; nginx -> b; nginx -> c;
+    a -> db; b -> db; c -> db;
+    a -> redis [style=dashed]; b -> redis [style=dashed]; c -> redis [style=dashed];
+  }
+  telegram -> bot [dir=both,label="HTTPS"];
+  a -> tmdb [label="HTTPS",constraint=false]; b -> tmdb [constraint=false]; c -> tmdb [constraint=false];
+  {rank=same; db;redis;tmdb;}
+}

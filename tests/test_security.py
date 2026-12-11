@@ -35,6 +35,10 @@ def client(monkeypatch):
             "/api/v1/users/123456789/movies/157336",
             None,
         ),
+        ("GET", "/api/v1/movies/157336/reviews", None),
+        ("PUT", "/api/v1/movies/157336/reviews", {"telegram_id": 123456789, "rating": 9}),
+        ("DELETE", "/api/v1/movies/157336/reviews/123456789", None),
+        ("GET", "/api/v1/users/123456789/statistics", None),
     ],
 )
 @pytest.mark.parametrize(
@@ -71,3 +75,22 @@ def test_health_without_api_key(client):
     response = client.get("/health")
 
     assert response.status_code == 200
+
+
+def test_database_pool_timeout(client):
+    from sqlalchemy.exc import TimeoutError
+    from backend.app.routers.user_movies import get_user_movie_repository
+
+    def unavailable_repository():
+        raise TimeoutError("Pool exhausted")
+
+    app.dependency_overrides[get_user_movie_repository] = unavailable_repository
+    try:
+        response = client.get(
+            "/api/v1/users/123456789/movies",
+            headers={"X-API-Key": "test-api-key"},
+        )
+        assert response.status_code == 503
+        assert response.headers["Retry-After"] == "1"
+    finally:
+        app.dependency_overrides.pop(get_user_movie_repository, None)

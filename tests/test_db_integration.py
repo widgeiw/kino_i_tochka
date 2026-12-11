@@ -19,12 +19,12 @@ def db_client(monkeypatch):
     from backend.app.models.movie import Movie
     from backend.app.repositories import user_movies
 
-    if engine.url.database != "kino_i_tochka_test":
+    if engine.url.database not in {"kino_test_db", "kino_i_tochka_test"}:
         pytest.fail("Подключена не тестовая база!")
 
     with engine.connect() as connection:
         assert (
-            connection.scalar(text("SELECT current_database()")) == "kino_i_tochka_test"
+            connection.scalar(text("SELECT current_database()")) == engine.url.database
         )
 
     telegram_id = 10**12 + uuid4().int % 10**12

@@ -1,4 +1,5 @@
 
+import os
 import random
 from uuid import uuid4
 
@@ -29,6 +30,15 @@ class MovieUser(HttpUser):
             680,
         ]
 
+        seed_scale = int(os.getenv("LOAD_SEED_SCALE", "0"))
+        if seed_scale in (1, 10):
+            user_index = random.randint(0, 1000 * seed_scale - 1)
+            self.telegram_id = 700000000001 + user_index
+            self.username = f"test_user_{user_index + 1}"
+            self.movie_ids = [
+                800000001 + (user_index * 7 + offset) % (5000 * seed_scale)
+                for offset in range(5)
+            ]
         self.save_rating()
 
     @task(2)

@@ -1,15 +1,14 @@
 # Telegram-бот: локальный запуск
 
-Команды PowerShell выполняются из корня проекта. Нужен Python 3.10+.
+Команды PowerShell выполняются из корня проекта. Нужен Python 3.12.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt -r bot/requirements.txt
 ```
 
-В корневом `.env` должен быть `BOT_TOKEN`. Не добавляйте секреты в Git.
+В корневом `.env` должны быть `BOT_TOKEN` и `BOT_API_KEY` (тот же ключ, что у Backend). Не добавляйте секреты в Git.
 Необязательная настройка `BACKEND_URL` по умолчанию равна `http://127.0.0.1:8000`.
-Для локального backend задайте `TMDB_READ_ACCESS_TOKEN` в `backend/.env`
-или в переменных окружения. Бот не использует токен TMDB.
+Для локального Backend задайте `DATABASE_URL` и `TMDB_READ_ACCESS_TOKEN` в корневом `.env` или в переменных окружения. Выполните миграции по [инструкции Backend](../backend/README.md). Бот не использует токен TMDB.
 
 Первый терминал — backend:
 
