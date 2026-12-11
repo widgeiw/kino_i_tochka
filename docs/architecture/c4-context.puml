@@ -1,0 +1,18 @@
+@startuml
+!include <C4/C4_Context>
+
+LAYOUT_LEFT_RIGHT()
+SHOW_LEGEND()
+
+title Кино и точка — C4 System Context (C1)
+
+Person(user, "Пользователь", "Ищет фильмы, ведёт списки, ставит оценки и пишет отзывы")
+System_Ext(telegram, "Telegram", "Мессенджер и Telegram Bot API")
+System(kino, "Кино и точка", "Поиск фильмов, просмотренное и желаемое, оценки, отзывы и профиль")
+System_Ext(tmdb, "TMDB", "Внешний каталог фильмов")
+
+Rel_R(user, telegram, "Использует бота через мессенджер")
+Rel_R(kino, telegram, "Получает обновления и отправляет сообщения", "HTTPS / Telegram Bot API")
+Rel_R(kino, tmdb, "Запрашивает сведения о фильмах", "HTTPS / REST / JSON")
+
+@enduml

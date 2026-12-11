@@ -34,8 +34,18 @@ dp = Dispatcher()
 
 
 @dp.message(CommandStart())
-async def start_handler(message: Message, state: FSMContext):
+async def start_handler(message: Message, state: FSMContext, movie_api: MovieAPI):
     await state.clear()
+
+    if message.from_user is not None:
+        try:
+            await movie_api.register_user(
+                message.from_user.id, message.from_user.username,
+            )
+        except BackendError:
+            await message.answer(
+                "Не удалось завершить регистрацию. Попробуй /start позже."
+            )
 
     await message.answer(
         "Привет! 🎬 Добро пожаловать в «Кино и точка»!\n\n"

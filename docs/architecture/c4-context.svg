@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="590" viewBox="0 0 1500 590" role="img" aria-labelledby="title desc">
+<title id="title">Кино и точка — C4 System Context (C1)</title>
+<desc id="desc">Пользователь использует Telegram. Кино и точка получает обновления и отправляет сообщения через Telegram Bot API, а также запрашивает сведения о фильмах у TMDB. Внутренние компоненты системы на C1 не раскрываются.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#425466"/></marker></defs>
+<rect width="1500" height="590" fill="#fff"/>
+<g font-family="Arial, sans-serif">
+<text x="750" y="48" text-anchor="middle" font-size="27" font-weight="bold" fill="#162c46">Кино и точка — C4 System Context (C1)</text>
+<text x="750" y="80" text-anchor="middle" font-size="16" fill="#536477">Пользователь, система целиком и её внешние зависимости</text>
+<rect x="30" y="230" width="280" height="190" rx="8" fill="#08427b"/>
+<text x="170" y="265" text-anchor="middle" font-size="22" font-weight="bold" fill="white">Пользователь</text>
+<text x="170" y="292" text-anchor="middle" font-size="14" fill="white">[Человек]</text>
+<text x="170" y="326" text-anchor="middle" font-size="16" fill="white">Ищет фильмы, ведёт списки,</text>
+<text x="170" y="349" text-anchor="middle" font-size="16" fill="white">ставит оценки</text>
+<text x="170" y="372" text-anchor="middle" font-size="16" fill="white">и пишет отзывы</text>
+<rect x="410" y="230" width="280" height="190" rx="8" fill="#666f7a"/>
+<text x="550" y="265" text-anchor="middle" font-size="22" font-weight="bold" fill="white">Telegram</text>
+<text x="550" y="292" text-anchor="middle" font-size="14" fill="white">[Внешняя система]</text>
+<text x="550" y="326" text-anchor="middle" font-size="16" fill="white">Мессенджер</text>
+<text x="550" y="349" text-anchor="middle" font-size="16" fill="white">и Telegram Bot API</text>
+<rect x="790" y="230" width="280" height="190" rx="8" fill="#1168bd"/>
+<text x="930" y="265" text-anchor="middle" font-size="22" font-weight="bold" fill="white">Кино и точка</text>
+<text x="930" y="292" text-anchor="middle" font-size="14" fill="white">[Программная система]</text>
+<text x="930" y="326" text-anchor="middle" font-size="16" fill="white">Поиск, списки фильмов,</text>
+<text x="930" y="349" text-anchor="middle" font-size="16" fill="white">оценки, отзывы</text>
+<text x="930" y="372" text-anchor="middle" font-size="16" fill="white">и профиль пользователя</text>
+<rect x="1170" y="230" width="280" height="190" rx="8" fill="#666f7a"/>
+<text x="1310" y="265" text-anchor="middle" font-size="22" font-weight="bold" fill="white">TMDB</text>
+<text x="1310" y="292" text-anchor="middle" font-size="14" fill="white">[Внешняя система]</text>
+<text x="1310" y="326" text-anchor="middle" font-size="16" fill="white">Внешний каталог</text>
+<text x="1310" y="349" text-anchor="middle" font-size="16" fill="white">фильмов</text>
+<g fill="none" stroke="#425466" stroke-width="2" marker-end="url(#arrow)">
+<path d="M170 230 V160 H550 V230"/>
+<path d="M930 230 V160 H550 V230"/>
+<path d="M930 420 V473 H1310 V420"/>
+</g>
+<g text-anchor="middle" fill="#273b50" font-size="16">
+<text x="355" y="120">Использует бота</text><text x="355" y="142">через мессенджер</text>
+<text x="744" y="110">Получает обновления</text><text x="744" y="132">и отправляет сообщения</text>
+<text x="744" y="151" font-size="13">HTTPS / Telegram Bot API</text>
+<text x="1120" y="503">Запрашивает сведения о фильмах</text><text x="1120" y="524" font-size="13">HTTPS / REST / JSON</text>
+</g>
+<text x="30" y="565" font-size="14" fill="#536477">Синий — наша система · тёмно-синий — пользователь · серый — внешние системы. Внутреннее устройство раскрывается на C2.</text>
+</g></svg>
