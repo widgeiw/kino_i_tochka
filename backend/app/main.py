@@ -1,4 +1,6 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import TimeoutError as DatabasePoolTimeout
 
 from .routers.movies import router as movies_router
 from .routers.users import router as users_router
@@ -25,3 +27,12 @@ async def health_check():
 app.include_router(movies_router, prefix="/api/v1")
 app.include_router(users_router, prefix="/api/v1")
 app.include_router(user_movies_router, prefix="/api/v1")
+
+
+@app.exception_handler(DatabasePoolTimeout)
+async def handle_database_pool_timeout(request: Request, exc: DatabasePoolTimeout):
+    return JSONResponse(
+        status_code=503,
+        content={"detail": "Database is temporarily busy"},
+        headers={"Retry-After": "1"},
+    )

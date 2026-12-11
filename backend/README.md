@@ -1,32 +1,16 @@
-# Backend — «Кино и точка» (первый этап)
+# Backend — «Кино и точка»
 
-Python 3.10+ needed. All commands are run from the repository root in Windows CMD.
+Основной способ запуска — [Docker Compose](../README.md). Для локальной разработки из корня проекта используйте Python 3.12 и PostgreSQL. Установите зависимости в виртуальном окружении:
 
-```bat
-py -m venv .venv
-.venv\Scripts\activate
-python -m pip install -r backend\requirements.txt
-copy backend\.env.example backend\.env
+```powershell
+python -m pip install -r backend/requirements.txt
 ```
 
-Open `backend/.env` and replace the placeholder with your TMDB **API Read Access Token**.
-Never commit `backend/.env` to GitHub.
+В корневом `.env` задайте `DATABASE_URL` (например, `postgresql+psycopg://USER:PASSWORD@127.0.0.1:5432/kino_db`), `TMDB_READ_ACCESS_TOKEN`, `BOT_API_KEY`. База должна существовать. Не добавляйте `.env` в Git. Переменные окружения также можно задать напрямую.
 
-Run the server:
-
-```bat
+```powershell
+python -m alembic -c backend/alembic.ini upgrade head
 python -m uvicorn backend.app.main:app --reload
 ```
 
-Try http://127.0.0.1:8000/docs and http://127.0.0.1:8000/health.
-
-```text
-GET /api/v1/movies/search?query=Интерстеллар&page=1
-GET /api/v1/movies/157336
-```
-
-Tests (do not need a TMDB token):
-
-```bat
-python -m pytest tests/test_backend.py -q
-```
+Проверка: http://127.0.0.1:8000/health и http://127.0.0.1:8000/docs. Для пользовательских операций укажите API-ключ в Swagger. Подробнее: [контракты API](API.md), [тестирование](../README.md#локальный-запуск-и-тестирование).
