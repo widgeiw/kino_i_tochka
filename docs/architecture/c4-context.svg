@@ -29,8 +29,8 @@
 <text x="1310" y="326" text-anchor="middle" font-size="16" fill="white">Внешний каталог</text>
 <text x="1310" y="349" text-anchor="middle" font-size="16" fill="white">фильмов</text>
 <g fill="none" stroke="#425466" stroke-width="2" marker-end="url(#arrow)">
-<path d="M170 230 V160 H550 V230"/>
-<path d="M930 230 V160 H550 V230"/>
+<path d="M170 230 V160 H505 V230"/>
+<path d="M930 230 V160 H595 V230"/>
 <path d="M930 420 V473 H1310 V420"/>
 </g>
 <g text-anchor="middle" fill="#273b50" font-size="16">

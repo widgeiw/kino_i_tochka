@@ -10,50 +10,9 @@
 
 ### ER-диаграмма
 
-```mermaid
-erDiagram
-    users {
-        bigint id PK "IDENTITY"
-        bigint telegram_id UK
-        varchar(255) username
-        timestamptz created_at
-    }
+![ER-диаграмма базы данных](db-er.png)
 
-    movies {
-        bigint id PK "IDENTITY"
-        bigint tmdb_id UK
-        varchar(500) title
-        text overview
-        date release_date
-        numeric(3,1) vote_average
-        varchar(500) poster_path
-        integer runtime
-        timestamptz created_at
-    }
-
-    user_movies {
-        bigint id PK "IDENTITY"
-        bigint user_id FK
-        bigint movie_id FK
-        varchar(20) status
-        timestamptz added_at
-    }
-
-    reviews {
-        bigint id PK "IDENTITY"
-        bigint user_id FK
-        bigint movie_id FK
-        smallint rating
-        text review_text
-        timestamptz created_at
-        timestamptz updated_at
-    }
-
-    users ||--o{ user_movies : "user_id"
-    movies ||--o{ user_movies : "movie_id"
-    users ||--o{ reviews : "user_id"
-    movies ||--o{ reviews : "movie_id"
-```
+[Исходник диаграммы Graphviz](db-er.dot).
 
 ### Описание таблиц
 
